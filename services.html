@@ -72,6 +72,16 @@
     .consult-actions .scard-cta{flex:1;margin:0;text-align:center;}
     .scard-cta.wa{background:#25d366;color:#04210f;}
     .scard-cta.call{background:var(--bg3);border:1px solid var(--border);color:var(--white);}
+    .scard-incl{margin-top:12px;}
+    .scard-incl summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--purple-light);font-size:0.85rem;font-weight:600;user-select:none;}
+    .scard-incl summary::-webkit-details-marker{display:none;}
+    .scard-incl summary::after{content:'\25BE';font-size:0.9rem;transition:transform 0.2s;}
+    .scard-incl[open] summary::after{transform:rotate(180deg);}
+    .scard-incl .incl-body{margin-top:4px;}
+    .scard-incl .incl-title{margin:10px 0 4px;font-size:0.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--purple-light);}
+    .scard-incl ul{list-style:none;margin:0;padding:0;}
+    .scard-incl li{position:relative;padding:3px 0 3px 20px;color:var(--white);font-size:0.84rem;line-height:1.5;}
+    .scard-incl li::before{content:'\2713';position:absolute;left:0;top:3px;color:var(--purple-light);font-weight:700;}
     .scard-desc{color:var(--muted);font-size:0.87rem;line-height:1.7;}
 
     /* OPTIONS (tinting, polish, shampoo) */
@@ -120,6 +130,23 @@
       footer{flex-direction:column;text-align:center;}
     }
   </style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '3658266037665310');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=3658266037665310&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
 </head>
 <body>
 
@@ -196,10 +223,10 @@ const I18N = {
     consult_msg:"Este serviço é feito sob consulta. Contacte-nos por WhatsApp ou telefone para combinarmos os detalhes e o valor.", call_btn:"Ligar", wa_msg:"Olá! Gostaria de pedir informações sobre:",
     veh:{coupe:'🚘 Coupé', sedan:'🚗 Sedan / Carrinha', suv:'🚙 SUV / Crossover', truck:'🛻 Pick-up', van1:'🚐 Van Classe 1', van2:'🚐 Van Classe 2', van3:'🚐 Van Classe 3'},
     svc:{
-      basic:{name:'Limpeza Básica Completa', desc:'Lavagem completa do exterior e do interior numa única marcação: lavagem à mão, aspiração, limpeza de superfícies e vidros. Ideal para manutenção regular.', note:'Não fazemos limpeza básica apenas do interior ou apenas do exterior — apenas o pacote completo.'},
+      basic:{name:'Limpeza Básica Completa', desc:'Interior + exterior numa única marcação. Ideal para manutenção regular.', incl:[{t:'',i:['Lavagem exterior à mão','Aspiração básica do interior','Tablier, consolas e superfícies (apenas com pano e produto)','Vidros por dentro e por fora']}], note:'Não fazemos limpeza básica apenas do interior ou apenas do exterior — apenas o pacote completo.'},
       exterior:{name:'Detalhe Exterior', desc:'Descontaminação exterior completa, lavagem à mão, tratamento com clay bar, polimento e proteção. A sua pintura restaurada ao nível de showroom.'},
       interior:{name:'Detalhe Interior', desc:'Limpeza profunda do interior com ar comprimido, vapor e produtos profissionais. Todas as superfícies restauradas e protegidas.'},
-      full:{name:'Limpeza Detalhada', desc:'Limpeza detalhada do exterior e do interior numa única marcação. A melhor relação qualidade-preço para uma transformação total do veículo.', opts:['Interior + Exterior','Apenas interior','Apenas exterior']},
+      full:{name:'Limpeza Detalhada', desc:'Para quem quer o carro como novo. Tratamento profundo, por dentro e por fora, numa única marcação.', incl:[{t:'Exterior',i:['Pré-lavagem e lavagem à mão','Descontaminação completa da pintura','Limpeza detalhada das jantes e das cavas das rodas','Pincéis de detalhe em frisos, grelhas e emblemas','Revitalização de todos os plásticos exteriores','Acabamento com brilho nos pneus','Proteção da pintura com efeito hidrofóbico']},{t:'Interior',i:['Limpeza profunda com ar comprimido, vapor e produtos profissionais','Pincéis de detalhe em ventilações, botões e cantos difíceis','Revitalização de todos os plásticos interiores','Hidratação dos bancos em pele','Todas as superfícies tratadas e protegidas']}], opts:['Interior + Exterior','Apenas interior','Apenas exterior']},
       tinting:{name:'Película de Vidros', desc:'Instalação profissional de película nos vidros para proteção UV, rejeição de calor e privacidade.', opts:['Cerâmica','Alto Desempenho']},
       headlight:{name:'Restauro de Faróis', desc:'Lixagem e polimento em várias etapas para devolver clareza e brilho a faróis amarelados ou oxidados.'},
       polish:{name:'Polimento / Correção de Pintura', desc:'Polimento à máquina para eliminar riscos, micro-riscos e oxidação. Escolha o nível de correção necessário.', opts:['1 Etapa','2 Etapas']},
@@ -219,10 +246,10 @@ const I18N = {
     consult_msg:"This service is quoted on request. Contact us by WhatsApp or phone to agree on details and price.", call_btn:"Call", wa_msg:"Hi! I'd like information about:",
     veh:{coupe:'🚘 Coupe', sedan:'🚗 Sedan / Wagon', suv:'🚙 SUV', truck:'🛻 Pickup', van1:'🚐 Van Class 1', van2:'🚐 Van Class 2', van3:'🚐 Van Class 3'},
     svc:{
-      basic:{name:'Complete Basic Cleaning', desc:'Complete exterior and interior wash in a single appointment: hand wash, vacuum, surface and glass cleaning. Ideal for regular maintenance.', note:'Please note: we do not offer basic cleaning for the interior only or the exterior only — only the complete package.'},
+      basic:{name:'Complete Basic Cleaning', desc:'Interior + exterior in a single appointment. Ideal for regular maintenance.', incl:[{t:'',i:['Exterior hand wash','Basic interior vacuum','Dashboard, consoles and surfaces (cloth and product only)','Windows inside and out']}], note:'Please note: we do not offer basic cleaning for the interior only or the exterior only — only the complete package.'},
       exterior:{name:'Exterior Detailing', desc:'Full exterior decontamination, hand wash, clay bar treatment, polish, and protection. Your paint restored to showroom condition.'},
       interior:{name:'Interior Detailing', desc:'Deep interior cleaning using compressed air, steam, and professional products. Every surface restored and protected.'},
-      full:{name:'Detailed Cleaning', desc:'Detailed exterior and interior cleaning in one appointment. Best value for a full vehicle transformation.', opts:['Interior + Exterior','Interior only','Exterior only']},
+      full:{name:'Detailed Cleaning', desc:'For those who want their car like new. Deep treatment inside and out, in a single appointment.', incl:[{t:'Exterior',i:['Pre-wash and hand wash','Full paint decontamination','Detailed cleaning of wheels and wheel arches','Detail brushes on trims, grilles and badges','All exterior plastics restored','Tyre shine finish','Paint protection with hydrophobic effect']},{t:'Interior',i:['Deep cleaning with compressed air, steam and professional products','Detail brushes on vents, buttons and tight spots','All interior plastics restored','Leather seat conditioning','All surfaces treated and protected']}], opts:['Interior + Exterior','Interior only','Exterior only']},
       tinting:{name:'Window Tinting', desc:'Professional window film installation for UV protection, heat rejection, and privacy.', opts:['Ceramic','High Performance']},
       headlight:{name:'Headlight Restoration', desc:'Multi-stage sanding and polishing to restore yellowed or oxidized headlights to full clarity and brightness.'},
       polish:{name:'Polish / Paint Correction', desc:'Machine polish to eliminate swirl marks, scratches, and oxidation. Choose the level of correction needed.', opts:['1-Stage','2-Stage']},
@@ -242,10 +269,10 @@ const I18N = {
     consult_msg:"Este servicio se realiza bajo consulta. Contáctanos por WhatsApp o teléfono para acordar los detalles y el precio.", call_btn:"Llamar", wa_msg:"¡Hola! Me gustaría información sobre:",
     veh:{coupe:'🚘 Coupé', sedan:'🚗 Sedán / Familiar', suv:'🚙 SUV', truck:'🛻 Pickup', van1:'🚐 Furgoneta Clase 1', van2:'🚐 Furgoneta Clase 2', van3:'🚐 Furgoneta Clase 3'},
     svc:{
-      basic:{name:'Limpieza Básica Completa', desc:'Lavado completo del exterior e interior en una sola cita: lavado a mano, aspirado, limpieza de superficies y cristales. Ideal para mantenimiento regular.', note:'Nota: no realizamos limpieza básica solo del interior ni solo del exterior — únicamente el paquete completo.'},
+      basic:{name:'Limpieza Básica Completa', desc:'Interior + exterior en una sola cita. Ideal para mantenimiento regular.', incl:[{t:'',i:['Lavado exterior a mano','Aspirado básico del interior','Salpicadero, consolas y superficies (solo paño y producto)','Cristales por dentro y por fuera']}], note:'Nota: no realizamos limpieza básica solo del interior ni solo del exterior — únicamente el paquete completo.'},
       exterior:{name:'Detallado Exterior', desc:'Descontaminación exterior completa, lavado a mano, tratamiento con clay bar, pulido y protección. Tu pintura restaurada a nivel de showroom.'},
       interior:{name:'Detallado Interior', desc:'Limpieza profunda del interior con aire comprimido, vapor y productos profesionales. Cada superficie restaurada y protegida.'},
-      full:{name:'Limpieza Detallada', desc:'Limpieza detallada del exterior e interior en una sola cita. La mejor relación calidad-precio para una transformación total del vehículo.', opts:['Interior + Exterior','Solo interior','Solo exterior']},
+      full:{name:'Limpieza Detallada', desc:'Para quien quiere el coche como nuevo. Tratamiento profundo, por dentro y por fuera, en una sola cita.', incl:[{t:'Exterior',i:['Prelavado y lavado a mano','Descontaminación completa de la pintura','Limpieza detallada de llantas y pasos de rueda','Pinceles de detalle en molduras, rejillas y emblemas','Revitalización de todos los plásticos exteriores','Acabado con brillo en neumáticos','Protección de la pintura con efecto hidrofóbico']},{t:'Interior',i:['Limpieza profunda con aire comprimido, vapor y productos profesionales','Pinceles de detalle en rejillas de ventilación, botones y rincones','Revitalización de todos los plásticos interiores','Hidratación de asientos de cuero','Todas las superficies tratadas y protegidas']}], opts:['Interior + Exterior','Solo interior','Solo exterior']},
       tinting:{name:'Tintado de Lunas', desc:'Instalación profesional de lámina en las lunas para protección UV, rechazo de calor y privacidad.', opts:['Cerámica','Alto Rendimiento']},
       headlight:{name:'Restauración de Faros', desc:'Lijado y pulido en varias etapas para devolver claridad y brillo a faros amarillentos u oxidados.'},
       polish:{name:'Pulido / Corrección de Pintura', desc:'Pulido a máquina para eliminar marcas de remolino, arañazos y oxidación. Elige el nivel de corrección necesario.', opts:['1 Etapa','2 Etapas']},
@@ -386,6 +413,14 @@ function updateShampooPrice(id) {
   });
 }
 
+const inclOpen = {};
+function inclHTML(id) {
+  const g = L().svc[id].incl;
+  if (!g) return '';
+  const lbl = ({pt:'Ver detalhes da limpeza',en:'See cleaning details',es:'Ver detalles de la limpieza'})[currentLang] || 'Ver detalhes da limpeza';
+  return `<details class="scard-incl" ${inclOpen[id] ? 'open' : ''} ontoggle="inclOpen['${id}']=this.open"><summary>${lbl}</summary><div class="incl-body">${g.map(x => `${x.t ? `<div class="incl-title">${x.t}</div>` : ''}<ul>${x.i.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}</div></details>`;
+}
+
 function renderAll() {
   const grid = document.getElementById('grid');
   grid.innerHTML = SERVICES.map(s => renderCard(s)).join('');
@@ -492,6 +527,7 @@ function renderCard(s) {
         <span class="scard-icon">${s.icon}</span>
         <div class="scard-name">${L().svc[s.id].name}</div>
         <p class="scard-desc">${L().svc[s.id].desc}</p>
+        ${inclHTML(s.id)}
         ${L().svc[s.id].note ? `<p class="scard-note">⚠️ ${L().svc[s.id].note}</p>` : ''}
       </div>
       ${optionsHTML}${cargoHTML}
