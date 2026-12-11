@@ -396,6 +396,12 @@ body { background: var(--bg); color: var(--white); font-family: 'DM Sans', sans-
     .bfield input, .bfield textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; color: var(--white); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
     .bfield input:focus, .bfield textarea:focus { border-color: var(--purple); }
     .bfield textarea { resize: vertical; min-height: 80px; }
+    .coupon-row { display: flex; gap: 8px; }
+    .coupon-row input { flex: 1; text-transform: uppercase; letter-spacing: 1.5px; }
+    .coupon-btn { background: transparent; border: 1px solid var(--purple); color: var(--purple-light); border-radius: 8px; padding: 0 18px; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: background 0.2s; }
+    .coupon-btn:hover { background: rgba(124,58,237,0.15); }
+    .coupon-msg { font-size: 0.8rem; margin-top: 6px; min-height: 1em; }
+    .coupon-msg.ok { color: #4ade80; } .coupon-msg.bad { color: #f87171; }
     .bfield-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
     /* SUMMARY */
@@ -724,6 +730,18 @@ src="https://www.facebook.com/tr?id=3658266037665310&ev=PageView&noscript=1"
             <input type="hidden" name="date" id="f-date">
             <input type="hidden" name="time" id="f-time">
             <input type="hidden" name="price" id="f-price">
+            <input type="hidden" name="coupon" id="f-coupon">
+            <input type="hidden" name="subtotal" id="f-subtotal">
+            <input type="hidden" name="discount" id="f-discount">
+
+            <div class="bfield">
+              <label data-i18n="x_l_coupon">Cupão de desconto</label>
+              <div class="coupon-row">
+                <input type="text" id="coupon-input" autocomplete="off" autocapitalize="characters" placeholder="NS15" data-i18n-ph="x_p_coupon" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+                <button type="button" class="coupon-btn" onclick="applyCoupon()" data-i18n="x_coupon_apply">Aplicar</button>
+              </div>
+              <div class="coupon-msg" id="coupon-msg"></div>
+            </div>
 
             <div class="bfield-row">
               <div class="bfield">
@@ -1038,6 +1056,15 @@ const i18n = {
     x_areas: "Áreas",
     x_summ_veh: "Veículo",
     x_summ_date: "Data",
+    x_l_coupon: "Cupão de desconto",
+    x_p_coupon: "Tem um cupão? Escreva aqui",
+    x_coupon_apply: "Aplicar",
+    x_coupon_ok: "Cupão aplicado: -15% no valor final ✓",
+    x_coupon_bad: "Cupão inválido.",
+    x_coupon_exp: "Este cupão já expirou.",
+    x_subtotal: "Subtotal",
+    x_discount: "Desconto",
+    x_coupon_off: "Cupão removido.",
     x_summ_total: "Total Estimado",
     x_vat: "IVA incluído",
     x_rev_eyebrow: "O que dizem sobre nós",
@@ -1156,6 +1183,15 @@ const i18n = {
     x_areas: "Areas",
     x_summ_veh: "Vehicle",
     x_summ_date: "Date",
+    x_l_coupon: "Discount coupon",
+    x_p_coupon: "Have a coupon? Type it here",
+    x_coupon_apply: "Apply",
+    x_coupon_ok: "Coupon applied: -15% off the final price ✓",
+    x_coupon_bad: "Invalid coupon.",
+    x_coupon_exp: "This coupon has expired.",
+    x_subtotal: "Subtotal",
+    x_discount: "Discount",
+    x_coupon_off: "Coupon removed.",
     x_summ_total: "Estimated Total",
     x_vat: "VAT included",
     x_rev_eyebrow: "What they say about us",
@@ -1274,6 +1310,15 @@ const i18n = {
     x_areas: "Áreas",
     x_summ_veh: "Vehículo",
     x_summ_date: "Fecha",
+    x_l_coupon: "Cupón de descuento",
+    x_p_coupon: "¿Tienes un cupón? Escríbelo aquí",
+    x_coupon_apply: "Aplicar",
+    x_coupon_ok: "Cupón aplicado: -15% en el precio final ✓",
+    x_coupon_bad: "Cupón no válido.",
+    x_coupon_exp: "Este cupón ha caducado.",
+    x_subtotal: "Subtotal",
+    x_discount: "Descuento",
+    x_coupon_off: "Cupón eliminado.",
     x_summ_total: "Total Estimado",
     x_vat: "IVA incluido",
     x_rev_eyebrow: "Lo que dicen de nosotros",
@@ -1744,6 +1789,22 @@ function renderSummary() {
   }
 
   const fmtTot = n => Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
+  const money = n => { const x = '€' + fmtTot(n); return currentLang === 'en' ? x : x.replace('.', ','); };
+  // Cupão de desconto (NS15 = -15%)
+  const subNum = totalNum;
+  let discNum = 0, couponRows = '';
+  if (bState.coupon) {
+    const pct = (window.NSPromo && NSPromo.pct) || 15;
+    if (totalNum > 0) {
+      discNum = Math.round(totalNum * pct) / 100;
+      totalNum = Math.round((totalNum - discNum) * 100) / 100;
+      couponRows = `<div class="summary-row"><span class="summary-label">${T('x_subtotal')}</span><span class="summary-val">${money(subNum)}</span></div>
+    <div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon} (-${pct}%)</span><span class="summary-val" style="color:#4ade80">−${money(discNum)}</span></div>`;
+    } else {
+      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#4ade80">-${pct}%</span></div>`;
+    }
+  }
+  bState.totalNum = totalNum;
   const totalStr = totalNum > 0 ? '€' + fmtTot(totalNum) : 'Quote';
   const totalShown = totalNum > 0 ? totalStr : T('x_quote');
 
@@ -1752,6 +1813,7 @@ function renderSummary() {
     <div class="summary-row"><span class="summary-label">${T('x_summ_veh')}</span><span class="summary-val">${T('x_v_'+v)}</span></div>
     ${serviceLines}
     <div class="summary-row"><span class="summary-label">${T('x_summ_date')}</span><span class="summary-val">${dateShown}${bState.time ? ' · ' + bState.time + '–' + endTime(bState.time, bookingDuration()) : ''}</span></div>
+    ${couponRows}
     <div class="summary-row" style="border-top:1px solid var(--purple);margin-top:4px;padding-top:10px;"><span class="summary-label" style="font-weight:700;color:var(--white)">${T('x_summ_total')}</span><span class="summary-val" style="color:var(--purple-light);font-size:1.1rem">${currentLang === 'en' ? totalShown : totalShown.replace('.', ',')}${totalNum > 0 ? ` <small style="font-size:.68rem;font-weight:500;color:var(--muted);letter-spacing:.3px">· ${T('x_vat')}</small>` : ''}</span></div>
   `;
 
@@ -1761,6 +1823,32 @@ function renderSummary() {
   document.getElementById('f-date').value = bState.date;
   document.getElementById('f-time').value = bState.time;
   document.getElementById('f-price').value = totalStr;
+  document.getElementById('f-coupon').value = bState.coupon || '';
+  document.getElementById('f-subtotal').value = bState.coupon && subNum > 0 ? '€' + fmtTot(subNum) : '';
+  document.getElementById('f-discount').value = bState.coupon ? (subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + ((window.NSPromo && NSPromo.pct) || 15) + '%)' : '-' + ((window.NSPromo && NSPromo.pct) || 15) + '%') : '';
+}
+
+// Aplicar cupão de desconto
+function applyCoupon() {
+  const inp = document.getElementById('coupon-input'), msg = document.getElementById('coupon-msg');
+  const code = (inp.value || '').trim().toUpperCase();
+  msg.className = 'coupon-msg';
+  if (!code) {
+    if (bState.coupon) { bState.coupon = ''; msg.textContent = T('x_coupon_off'); renderSummary(); } else msg.textContent = '';
+    return;
+  }
+  if (bState.coupon === code) { msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok'); return; }
+  const P = window.NSPromo;
+  if (P && code === P.code && P.active()) {
+    bState.coupon = code; inp.value = code;
+    msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok');
+    renderSummary();
+  } else {
+    bState.coupon = '';
+    msg.className = 'coupon-msg bad';
+    msg.textContent = (P && code === P.code) ? T('x_coupon_exp') : T('x_coupon_bad');
+    renderSummary();
+  }
 }
 
 // FORM SUBMIT
@@ -1780,7 +1868,8 @@ document.addEventListener('DOMContentLoaded', () => {
         vehicle_type: fd.get('vehicle'), vehicle_detail: fd.get('vehicle_detail'),
         services: fd.get('service'), service_options: fd.get('service_option') || null,
         booking_date: fd.get('date') || null, address: fd.get('address'),
-        notes: fd.get('notes') || null, total: fd.get('price'), lang: currentLang
+        notes: fd.get('notes') || null, total: fd.get('price'), lang: currentLang,
+        coupon: fd.get('coupon') || null, subtotal: fd.get('subtotal') || null, discount: fd.get('discount') || null
       };
       row.booking_time = fd.get('time') || null;
       row.booking_duration = bookingDuration();
@@ -1810,6 +1899,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('bform-body').style.display = 'none';
         document.querySelector('.bform-steps').style.display = 'none';
         document.getElementById('bform-success').style.display = 'block';
+        if (window.NSPromo && bState.coupon) NSPromo.markUsed();
+        if (typeof fbq === 'function') fbq('track', 'Lead', bState.totalNum > 0 ? { value: bState.totalNum, currency: 'EUR' } : {});
       } else {
         btn.textContent = T('x_error'); btn.disabled = false;
       }
@@ -1822,5 +1913,6 @@ let _sl='en'; try { _sl = localStorage.getItem('nsLang') || 'en'; } catch(e){}
 setLang(_sl);
 </script>
 
+<script src="/promo.js" defer></script>
 </body>
 </html>

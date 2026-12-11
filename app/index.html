@@ -257,7 +257,7 @@ function itemHTML(r) {
     <div class="meta">${esc(r.vehicle_detail || '')} · ${esc(r.vehicle_type || '')}</div>
     <div class="meta">${esc(r.services || '')}</div></div>
     <div class="when">${fmtDate(r.booking_date)}${r.booking_time ? ' · ' + timeRange(r) : ''}<br><span class="badge s-${r.status}">${STATUS[r.status]}</span></div></div>
-    <div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}</div></div>`;
+    <div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}${r.coupon ? ` <span style="color:#4ade80;font-weight:600">· 🎁 ${esc(r.coupon)} ${esc((String(r.discount||'').match(/\(([^)]+)\)/)||[])[1] || '-15%')}</span>` : ''}</div></div>`;
 }
 function bindItems(root) { root.querySelectorAll('.item').forEach(el => el.onclick = () => openSheet(el.dataset.id)); }
 function renderStats() {
@@ -317,7 +317,7 @@ function openSheet(id) {
     <span class="badge s-${r.status}">${STATUS[r.status]}</span>
     <div style="margin-top:10px">
     ${line('Data', fmtDate(r.booking_date))}${line('Horário', timeRange(r))}${line('Serviços', r.services)}${line('Opção', r.service_options)}${line('Veículo', (r.vehicle_detail||'') + (r.vehicle_type ? ' (' + r.vehicle_type + ')' : ''))}
-    ${line('Total estimado', r.total)}${line('Morada', r.address)}${line('Telefone', r.phone)}${line('E-mail', r.email)}${line('Notas do cliente', r.notes)}
+    ${line(r.coupon ? 'Total com desconto' : 'Total estimado', r.total)}${r.coupon ? line('Subtotal (sem desconto)', r.subtotal) + line('Cupão', r.coupon + (r.discount ? ' · ' + r.discount : '')) : ''}${line('Morada', r.address)}${line('Telefone', r.phone)}${line('E-mail', r.email)}${line('Notas do cliente', r.notes)}
     ${line('Recebida', new Date(r.created_at).toLocaleString('pt-PT'))}</div>
     <textarea class="field" id="pn" placeholder="Notas privadas (só tu vês)">${esc(r.private_notes || '')}</textarea>
     <button class="btn sec" id="savePn">Guardar notas</button>
