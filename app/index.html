@@ -168,7 +168,35 @@ function normPhone(p) {
   if (d.length === 10 || d.length === 11) return '55' + d;  // número brasileiro (DDD + número)
   return d;
 }
-const waLink = p => 'https://wa.me/' + normPhone(p);
+const waLink = (p, text) => 'https://wa.me/' + normPhone(p) + (text ? '?text=' + encodeURIComponent(text) : '');
+
+// Mensagem de confirmação pronta (idioma do cliente: pt / en / es)
+const SVC_T = {
+  pt: [['Complete Basic Cleaning','Limpeza Básica Completa'],['Detailed Cleaning','Limpeza Detalhada'],['Cargo Area Cleaning','Limpeza da caixa de carga'],['Shampoo Detailing','Limpeza de estofos (shampoo)'],['Headlight Restoration','Restauro de faróis'],['Window Tinting','Película para vidros'],['Polish / Paint Correction','Polimento / Correção de pintura'],['Ceramic Coating Package','Pacote de tratamento cerâmico'],['(+€20)','(+20€)']],
+  es: [['Complete Basic Cleaning','Limpieza Básica Completa'],['Detailed Cleaning','Limpieza Detallada'],['Cargo Area Cleaning','Limpieza de la zona de carga'],['Shampoo Detailing','Limpieza de tapicería (champú)'],['Headlight Restoration','Restauración de faros'],['Window Tinting','Tintado de lunas'],['Polish / Paint Correction','Pulido / Corrección de pintura'],['Ceramic Coating Package','Paquete de recubrimiento cerámico'],['(+€20)','(+20€)']],
+  en: []
+};
+const WA_T = {
+  pt: { loc:'pt-PT', hi:n=>`Olá${n ? ', ' + n : ''}! 👋 Sou o Nicolas, da NS Garage. Confirmo a sua marcação:`, vat:'IVA incluído', bye:'Se precisar de alterar alguma coisa, diga-me por aqui. Até lá! 🙌' },
+  en: { loc:'en-GB', hi:n=>`Hi${n ? ' ' + n : ''}! 👋 I'm Nicolas from NS Garage. Confirming your booking:`, vat:'VAT included', bye:"If you need to change anything, just let me know here. See you then! 🙌" },
+  es: { loc:'es-ES', hi:n=>`¡Hola${n ? ' ' + n : ''}! 👋 Soy Nicolas, de NS Garage. Confirmo su reserva:`, vat:'IVA incluido', bye:'Si necesita cambiar algo, avíseme por aquí. ¡Hasta entonces! 🙌' }
+};
+function waConfirmText(r) {
+  const L = WA_T[r.lang] ? r.lang : 'pt', t = WA_T[L];
+  let svc = String(r.services || '');
+  SVC_T[L].forEach(([a, b]) => { svc = svc.split(a).join(b); });
+  const first = String(r.name || '').trim().split(/\s+/)[0];
+  const day = r.booking_date ? new Date(r.booking_date + 'T12:00:00').toLocaleDateString(t.loc, { weekday:'long', day:'numeric', month:'long' }) : '';
+  const lines = [t.hi(first), ''];
+  if (day) lines.push('📅 ' + day.charAt(0).toUpperCase() + day.slice(1));
+  if (r.booking_time) lines.push('🕙 ' + r.booking_time.slice(0, 5));
+  if (svc) lines.push('🧼 ' + svc);
+  if (r.vehicle_detail) lines.push('🚗 ' + r.vehicle_detail);
+  if (r.address) lines.push('📍 ' + r.address);
+  if (/^€\s*\d/.test(r.total || '')) lines.push('💶 ' + r.total.replace(/^€\s*(\d[\d.,]*)$/, '$1€') + ' (' + t.vat + ')');
+  lines.push('', t.bye);
+  return lines.join('\n');
+}
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); try { new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=').play(); } catch(e){} setTimeout(() => t.classList.add('hidden'), 5000); }
 
 // ---------- auth ----------
@@ -294,7 +322,7 @@ function openSheet(id) {
     <textarea class="field" id="pn" placeholder="Notas privadas (só tu vês)">${esc(r.private_notes || '')}</textarea>
     <button class="btn sec" id="savePn">Guardar notas</button>
     <div class="grid2">
-      <a class="btn wa" style="text-align:center;text-decoration:none" href="${waLink(r.phone)}" target="_blank">WhatsApp</a>
+      <a class="btn wa" style="text-align:center;text-decoration:none" href="${waLink(r.phone, waConfirmText(r))}" target="_blank">WhatsApp</a>
       <a class="btn sec" style="text-align:center;text-decoration:none" href="tel:+${normPhone(r.phone)}">Ligar</a>
       ${r.status !== 'confirmed' ? '<button class="btn ok" id="bConf">Confirmar</button>' : '<button class="btn sec" id="bPend">Voltar a pendente</button>'}
       <button class="btn ok" id="bDone" style="background:var(--bg3);border:1px solid var(--ok);color:var(--ok)">Concluir</button>
