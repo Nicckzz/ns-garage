@@ -197,6 +197,111 @@ function waConfirmText(r) {
   lines.push('', t.bye);
   return lines.join('\n');
 }
+
+// ---------- tempo de deslocação (OpenStreetMap: Nominatim + OSRM, sem chave) ----------
+const BASE_ADDR = 'Rua Coronel Melo Antunes 197';
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
+const lsSet = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} };
+const geoCache = lsGet('nsGeo'), routeCache = lsGet('nsRoute');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let netQueue = Promise.resolve();          // Nominatim pede no máximo 1 pedido por segundo
+const normAddr = a => String(a || '').replace(/\s+/g, ' ').trim().toLowerCase();
+function addrVariants(a) {
+  const full = String(a || '').replace(/\s+/g, ' ').trim();
+  const noN = full.replace(/\bn[º°o]?\.?\s*(?=\d)/gi, '');
+  const noFloor = noN.replace(/[,\s]+\d+\s*[º°]?\s*(dto|esq|drt|dir|esquerdo|direito|r\/c|rc|andar|fr|frente|cave)\b.*?(?=\d{4}-\d{3}|$)/i, ' ').replace(/\s+/g, ' ').trim();
+  const postal = (full.match(/\d{4}-\d{3}.*$/) || [''])[0];
+  const street = (noN.match(/^[^\d]+/) || [''])[0].trim();
+  return [...new Set([full, noN, noFloor, (street + ' ' + postal).trim()])].filter(x => x.length > 3);
+}
+async function nominatim(q) {
+  const u = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pt&viewbox=-9.6,39.2,-8.4,38.1&bounded=0&q=' + encodeURIComponent(q);
+  const r = await fetch(u, { headers: { 'Accept-Language': 'pt' } });
+  if (!r.ok) throw new Error('geo ' + r.status);
+  const j = await r.json();
+  return j[0] ? { lat: +j[0].lat, lon: +j[0].lon, name: j[0].display_name } : null;
+}
+function geocode(addr) {
+  const key = normAddr(addr);
+  if (!key) return Promise.resolve(null);
+  if (key in geoCache) return Promise.resolve(geoCache[key]);
+  const job = netQueue.then(async () => {
+    if (key in geoCache) return geoCache[key];
+    let found = null;
+    for (const v of addrVariants(addr)) {
+      found = await nominatim(v);
+      await sleep(1100);
+      if (found) break;
+    }
+    geoCache[key] = found; lsSet('nsGeo', geoCache);
+    return found;
+  });
+  netQueue = job.catch(() => {});
+  return job;
+}
+async function driveSeconds(a, b) {
+  const key = [a.lat, a.lon, b.lat, b.lon].map(n => n.toFixed(4)).join(',');
+  if (key in routeCache) return routeCache[key];
+  const u = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`;
+  const r = await fetch(u); if (!r.ok) throw new Error('route ' + r.status);
+  const j = await r.json();
+  const s = j.routes && j.routes[0] ? j.routes[0].duration : null;
+  if (s != null) { routeCache[key] = s; lsSet('nsRoute', routeCache); }
+  return s;
+}
+const fmtMin = s => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; };
+const toMinutes = t => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+// marcação ativa anterior, no mesmo dia, que começa antes desta
+function prevBooking(r) {
+  if (!r.booking_date || !r.booking_time) return null;
+  const st = toMinutes(r.booking_time);
+  return rows.filter(x => x.id !== r.id && x.booking_date === r.booking_date && x.booking_time && (x.status === 'pending' || x.status === 'confirmed') && toMinutes(x.booking_time) < st)
+    .sort((a, b) => toMinutes(b.booking_time) - toMinutes(a.booking_time))[0] || null;
+}
+async function tripInfo(r) {
+  const out = {};
+  const dest = await geocode(r.address);
+  if (!dest) return { notFound: true };
+  out.place = dest.name;
+  const base = await geocode(BASE_ADDR);
+  if (base) out.fromBase = await driveSeconds(base, dest);
+  const pv = prevBooking(r);
+  if (pv && pv.address) {
+    const o = await geocode(pv.address);
+    if (o) { out.prev = pv; out.fromPrev = await driveSeconds(o, dest); out.gap = toMinutes(r.booking_time) - (toMinutes(pv.booking_time) + (pv.booking_duration || 60)); }
+  }
+  return out;
+}
+const firstName = n => esc(String(n || '').trim().split(/\s+/)[0]);
+function tripText(t) {
+  if (t.notFound) return '🚗 morada não localizada no mapa';
+  if (t.fromPrev != null) {
+    const tight = t.gap != null && t.gap * 60 < t.fromPrev;
+    return `🚗 ≈ ${fmtMin(t.fromPrev)} desde ${firstName(t.prev.name)}` + (t.gap != null ? ` · folga ${t.gap} min` : '') + (tight ? ' ⚠️ apertado' : '');
+  }
+  if (t.fromBase != null) return `🚗 ≈ ${fmtMin(t.fromBase)} desde a base`;
+  return '';
+}
+async function fillTrips(root) {
+  for (const el of [...root.querySelectorAll('.trip[data-trip]')]) {
+    const r = rows.find(x => x.id === el.dataset.trip); if (!r || !r.address) continue;
+    const sheet = el.dataset.kind === 'sheet';
+    el.textContent = '🚗 a calcular…';
+    try {
+      const t = await tripInfo(r);
+      if (!el.isConnected) continue;
+      if (!sheet) { el.innerHTML = tripText(t); continue; }
+      let h = '';
+      if (t.notFound) h = `<div class="row"><span>Deslocação</span><span>morada não localizada no mapa</span></div>`;
+      else {
+        if (t.fromBase != null) h += `<div class="row"><span>Da base</span><span>≈ ${fmtMin(t.fromBase)}</span></div>`;
+        if (t.fromPrev != null) h += `<div class="row"><span>Desde ${firstName(t.prev.name)}</span><span>≈ ${fmtMin(t.fromPrev)} · folga ${t.gap} min${t.gap * 60 < t.fromPrev ? ' ⚠️' : ''}</span></div>`;
+        if (t.place) h += `<div class="row"><span>Local (mapa)</span><span style="font-size:.78rem">${esc(t.place)}</span></div>`;
+      }
+      el.outerHTML = h;
+    } catch (e) { if (el.isConnected) el.textContent = sheet ? '' : '🚗 sem ligação ao mapa'; }
+  }
+}
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); try { new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=').play(); } catch(e){} setTimeout(() => t.classList.add('hidden'), 5000); }
 
 // ---------- auth ----------
@@ -257,9 +362,9 @@ function itemHTML(r) {
     <div class="meta">${esc(r.vehicle_detail || '')} · ${esc(r.vehicle_type || '')}</div>
     <div class="meta">${esc(r.services || '')}</div></div>
     <div class="when">${fmtDate(r.booking_date)}${r.booking_time ? ' · ' + timeRange(r) : ''}<br><span class="badge s-${r.status}">${STATUS[r.status]}</span></div></div>
-    <div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}${r.coupon ? ` <span style="color:#4ade80;font-weight:600">· 🎁 ${esc(r.coupon)} ${esc((String(r.discount||'').match(/\(([^)]+)\)/)||[])[1] || '-15%')}</span>` : ''}</div></div>`;
+    ${r.address ? `<div class="meta trip" data-trip="${r.id}" style="margin-top:8px"></div>` : ''}<div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}${r.coupon ? ` <span style="color:#4ade80;font-weight:600">· 🎁 ${esc(r.coupon)} ${esc((String(r.discount||'').match(/\(([^)]+)\)/)||[])[1] || '-15%')}</span>` : ''}</div></div>`;
 }
-function bindItems(root) { root.querySelectorAll('.item').forEach(el => el.onclick = () => openSheet(el.dataset.id)); }
+function bindItems(root) { root.querySelectorAll('.item').forEach(el => el.onclick = () => openSheet(el.dataset.id)); fillTrips(root); }
 function renderStats() {
   const todayS = new Date().toISOString().slice(0, 10);
   const in7 = new Date(Date.now() + 7*864e5).toISOString().slice(0, 10);
@@ -317,7 +422,7 @@ function openSheet(id) {
     <span class="badge s-${r.status}">${STATUS[r.status]}</span>
     <div style="margin-top:10px">
     ${line('Data', fmtDate(r.booking_date))}${line('Horário', timeRange(r))}${line('Serviços', r.services)}${line('Opção', r.service_options)}${line('Veículo', (r.vehicle_detail||'') + (r.vehicle_type ? ' (' + r.vehicle_type + ')' : ''))}
-    ${line(r.coupon ? 'Total com desconto' : 'Total estimado', r.total)}${r.coupon ? line('Subtotal (sem desconto)', r.subtotal) + line('Cupão', r.coupon + (r.discount ? ' · ' + r.discount : '')) : ''}${line('Morada', r.address)}${line('Telefone', r.phone)}${line('E-mail', r.email)}${line('Notas do cliente', r.notes)}
+    ${line(r.coupon ? 'Total com desconto' : 'Total estimado', r.total)}${r.coupon ? line('Subtotal (sem desconto)', r.subtotal) + line('Cupão', r.coupon + (r.discount ? ' · ' + r.discount : '')) : ''}${line('Morada', r.address)}${r.address ? `<div class="trip" data-trip="${r.id}" data-kind="sheet" style="color:var(--muted);font-size:.85rem;padding:10px 0"></div>` : ''}${line('Telefone', r.phone)}${line('E-mail', r.email)}${line('Notas do cliente', r.notes)}
     ${line('Recebida', new Date(r.created_at).toLocaleString('pt-PT'))}</div>
     <textarea class="field" id="pn" placeholder="Notas privadas (só tu vês)">${esc(r.private_notes || '')}</textarea>
     <button class="btn sec" id="savePn">Guardar notas</button>
@@ -330,6 +435,7 @@ function openSheet(id) {
       <button class="btn bad" id="bDel">Apagar</button>
     </div>`;
   $('sheet').classList.remove('hidden');
+  fillTrips($('sheetBody'));
   $('closeSheet').onclick = closeSheet;
   $('savePn').onclick = async () => { await sb.from('bookings').update({ private_notes: $('pn').value }).eq('id', id); toast('Notas guardadas'); await load(); };
   if ($('bConf')) $('bConf').onclick = () => setStatus(id, 'confirmed');
