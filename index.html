@@ -1059,7 +1059,7 @@ const i18n = {
     x_l_coupon: "Cupão de desconto",
     x_p_coupon: "Tem um cupão? Escreva aqui",
     x_coupon_apply: "Aplicar",
-    x_coupon_ok: "Cupão aplicado: -15% no valor final ✓",
+    x_coupon_ok: "Cupão aplicado no valor final ✓",
     x_coupon_bad: "Cupão inválido.",
     x_coupon_exp: "Este cupão já expirou.",
     x_subtotal: "Subtotal",
@@ -1186,7 +1186,7 @@ const i18n = {
     x_l_coupon: "Discount coupon",
     x_p_coupon: "Have a coupon? Type it here",
     x_coupon_apply: "Apply",
-    x_coupon_ok: "Coupon applied: -15% off the final price ✓",
+    x_coupon_ok: "Coupon applied to the final price ✓",
     x_coupon_bad: "Invalid coupon.",
     x_coupon_exp: "This coupon has expired.",
     x_subtotal: "Subtotal",
@@ -1313,7 +1313,7 @@ const i18n = {
     x_l_coupon: "Cupón de descuento",
     x_p_coupon: "¿Tienes un cupón? Escríbelo aquí",
     x_coupon_apply: "Aplicar",
-    x_coupon_ok: "Cupón aplicado: -15% en el precio final ✓",
+    x_coupon_ok: "Cupón aplicado en el precio final ✓",
     x_coupon_bad: "Cupón no válido.",
     x_coupon_exp: "Este cupón ha caducado.",
     x_subtotal: "Subtotal",
@@ -1794,14 +1794,18 @@ function renderSummary() {
   const subNum = totalNum;
   let discNum = 0, couponRows = '';
   if (bState.coupon) {
-    const pct = (window.NSPromo && NSPromo.pct) || 15;
+    const cInfo = (window.NSPromo && NSPromo.info && NSPromo.info(bState.coupon)) || { pct: 15 };
+    const pct = cInfo.pct || 15;
+    const giftName = cInfo.gift && NSPromo.giftLabel ? NSPromo.giftLabel(bState.coupon) : '';
+    const giftRow = giftName ? `<div class="summary-row"><span class="summary-label">🎁 ${giftName}</span><span class="summary-val" style="color:#4ade80">${NSPromo.freeLabel()}</span></div>` : '';
+    bState.couponPct = pct; bState.couponGift = giftName;
     if (totalNum > 0) {
       discNum = Math.round(totalNum * pct) / 100;
       totalNum = Math.round((totalNum - discNum) * 100) / 100;
       couponRows = `<div class="summary-row"><span class="summary-label">${T('x_subtotal')}</span><span class="summary-val">${money(subNum)}</span></div>
-    <div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon} (-${pct}%)</span><span class="summary-val" style="color:#4ade80">−${money(discNum)}</span></div>`;
+    <div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon} (-${pct}%)</span><span class="summary-val" style="color:#4ade80">−${money(discNum)}</span></div>${giftRow}`;
     } else {
-      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#4ade80">-${pct}%</span></div>`;
+      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#4ade80">-${pct}%</span></div>${giftRow}`;
     }
   }
   bState.totalNum = totalNum;
@@ -1825,7 +1829,8 @@ function renderSummary() {
   document.getElementById('f-price').value = totalStr;
   document.getElementById('f-coupon').value = bState.coupon || '';
   document.getElementById('f-subtotal').value = bState.coupon && subNum > 0 ? '€' + fmtTot(subNum) : '';
-  document.getElementById('f-discount').value = bState.coupon ? (subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + ((window.NSPromo && NSPromo.pct) || 15) + '%)' : '-' + ((window.NSPromo && NSPromo.pct) || 15) + '%') : '';
+  const dPct = bState.couponPct || 15;
+  document.getElementById('f-discount').value = bState.coupon ? ((subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + dPct + '%)' : '-' + dPct + '%') + (bState.couponGift ? ' + ' + bState.couponGift + ' grátis' : '')) : '';
 }
 
 // Aplicar cupão de desconto
@@ -1839,14 +1844,14 @@ function applyCoupon() {
   }
   if (bState.coupon === code) { msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok'); return; }
   const P = window.NSPromo;
-  if (P && code === P.code && P.active()) {
+  if (P && P.isValid(code)) {
     bState.coupon = code; inp.value = code;
     msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok');
     renderSummary();
   } else {
     bState.coupon = '';
     msg.className = 'coupon-msg bad';
-    msg.textContent = (P && code === P.code) ? T('x_coupon_exp') : T('x_coupon_bad');
+    msg.textContent = T('x_coupon_bad');
     renderSummary();
   }
 }

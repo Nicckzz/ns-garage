@@ -362,7 +362,7 @@ function itemHTML(r) {
     <div class="meta">${esc(r.vehicle_detail || '')} · ${esc(r.vehicle_type || '')}</div>
     <div class="meta">${esc(r.services || '')}</div></div>
     <div class="when">${fmtDate(r.booking_date)}${r.booking_time ? ' · ' + timeRange(r) : ''}<br><span class="badge s-${r.status}">${STATUS[r.status]}</span></div></div>
-    ${r.address ? `<div class="meta trip" data-trip="${r.id}" style="margin-top:8px"></div>` : ''}<div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}${r.coupon ? ` <span style="color:#4ade80;font-weight:600">· 🎁 ${esc(r.coupon)} ${esc((String(r.discount||'').match(/\(([^)]+)\)/)||[])[1] || '-15%')}</span>` : ''}</div></div>`;
+    ${r.address ? `<div class="meta trip" data-trip="${r.id}" style="margin-top:8px"></div>` : ''}<div class="meta" style="margin-top:8px">💶 ${esc(r.total || '—')}${r.coupon ? ` <span style="color:#4ade80;font-weight:600">· 🎁 ${esc(r.coupon)} ${esc((String(r.discount||'').match(/\(([^)]+)\)/)||[])[1] || '-15%')}${/\+ (.+) grátis/.test(r.discount||'') ? ' + ' + esc(r.discount.match(/\+ (.+) grátis/)[1]) + ' grátis' : ''}</span>` : ''}</div></div>`;
 }
 function bindItems(root) { root.querySelectorAll('.item').forEach(el => el.onclick = () => openSheet(el.dataset.id)); fillTrips(root); }
 function renderStats() {
