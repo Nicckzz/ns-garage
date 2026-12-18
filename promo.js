@@ -17,15 +17,15 @@
   };
   // fatias da roleta, pela ordem em que aparecem; w = probabilidade (soma 100)
   var SLICES = [
-    { id: 'NATAL5',  pct: 5,  w: 8 },
-    { id: 'FREE_DET', free: 'det', w: 8 },
-    { id: 'NATAL20', pct: 20, w: 16 },
-    { id: 'NATAL10', pct: 10, w: 14 },
-    { id: 'NATAL50', pct: 50, w: 1 },
-    { id: 'NATAL15', pct: 15, w: 22 },
-    { id: 'FREE_BAS', free: 'bas', w: 12 },
-    { id: 'NATAL30', pct: 30, w: 6 },
-    { id: 'NATAL25', pct: 25, w: 10 },
+    { id: 'NATAL5',  pct: 5,  w: 5 },
+    { id: 'FREE_DET', free: 'det', w: 20 },
+    { id: 'NATAL20', pct: 20, w: 10 },
+    { id: 'NATAL10', pct: 10, w: 9 },
+    { id: 'NATAL50', pct: 50, w: 2 },
+    { id: 'NATAL15', pct: 15, w: 14 },
+    { id: 'FREE_BAS', free: 'bas', w: 25 },
+    { id: 'NATAL30', pct: 30, w: 5 },
+    { id: 'NATAL25', pct: 25, w: 7 },
     { id: 'NATAL40', pct: 40, w: 3 }
   ];
   var COLORS = ['#7c3aed', '#14141a', '#b91c1c', '#14141a', '#d97706', '#14141a', '#15803d', '#14141a', '#7c3aed', '#14141a'];
