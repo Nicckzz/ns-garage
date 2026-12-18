@@ -177,10 +177,11 @@ const SVC_T = {
   en: []
 };
 const WA_T = {
-  pt: { loc:'pt-PT', hi:n=>`Olá${n ? ', ' + n : ''}! 👋 Sou o Nicolas, da NS Garage. Confirmo a sua marcação:`, vat:'IVA incluído', bye:'Se precisar de alterar alguma coisa, diga-me por aqui. Até lá! 🙌' },
-  en: { loc:'en-GB', hi:n=>`Hi${n ? ' ' + n : ''}! 👋 I'm Nicolas from NS Garage. Confirming your booking:`, vat:'VAT included', bye:"If you need to change anything, just let me know here. See you then! 🙌" },
-  es: { loc:'es-ES', hi:n=>`¡Hola${n ? ' ' + n : ''}! 👋 Soy Nicolas, de NS Garage. Confirmo su reserva:`, vat:'IVA incluido', bye:'Si necesita cambiar algo, avíseme por aquí. ¡Hasta entonces! 🙌' }
+  pt: { loc:'pt-PT', hi:n=>`Olá${n ? ', ' + n : ''}! Sou o Nicolas, da NS Garage. Confirmo a sua marcação:`, date:'Data', time:'Hora', svc:'Serviço', veh:'Veículo', addr:'Morada', total:'Total', vat:'IVA incluído', bye:'Se precisar de alterar alguma coisa, diga-me por aqui. Até lá!' },
+  en: { loc:'en-GB', hi:n=>`Hi${n ? ' ' + n : ''}! I'm Nicolas from NS Garage. Confirming your booking:`, date:'Date', time:'Time', svc:'Service', veh:'Vehicle', addr:'Address', total:'Total', vat:'VAT included', bye:"If you need to change anything, just let me know here. See you then!" },
+  es: { loc:'es-ES', hi:n=>`¡Hola${n ? ' ' + n : ''}! Soy Nicolas, de NS Garage. Confirmo su reserva:`, date:'Fecha', time:'Hora', svc:'Servicio', veh:'Vehículo', addr:'Dirección', total:'Total', vat:'IVA incluido', bye:'Si necesita cambiar algo, avíseme por aquí. ¡Hasta entonces!' }
 };
+// Sem emojis de propósito: a app do WhatsApp no computador estraga-os quando vêm no link (aparecem como �)
 function waConfirmText(r) {
   const L = WA_T[r.lang] ? r.lang : 'pt', t = WA_T[L];
   let svc = String(r.services || '');
@@ -188,12 +189,12 @@ function waConfirmText(r) {
   const first = String(r.name || '').trim().split(/\s+/)[0];
   const day = r.booking_date ? new Date(r.booking_date + 'T12:00:00').toLocaleDateString(t.loc, { weekday:'long', day:'numeric', month:'long' }) : '';
   const lines = [t.hi(first), ''];
-  if (day) lines.push('📅 ' + day.charAt(0).toUpperCase() + day.slice(1));
-  if (r.booking_time) lines.push('🕙 ' + r.booking_time.slice(0, 5));
-  if (svc) lines.push('🧼 ' + svc);
-  if (r.vehicle_detail) lines.push('🚗 ' + r.vehicle_detail);
-  if (r.address) lines.push('📍 ' + r.address);
-  if (/^€\s*\d/.test(r.total || '')) lines.push('💶 ' + r.total.replace(/^€\s*(\d[\d.,]*)$/, '$1€') + ' (' + t.vat + ')');
+  if (day) lines.push('*' + t.date + ':* ' + day.charAt(0).toUpperCase() + day.slice(1));
+  if (r.booking_time) lines.push('*' + t.time + ':* ' + r.booking_time.slice(0, 5));
+  if (svc) lines.push('*' + t.svc + ':* ' + svc);
+  if (r.vehicle_detail) lines.push('*' + t.veh + ':* ' + r.vehicle_detail);
+  if (r.address) lines.push('*' + t.addr + ':* ' + r.address);
+  if (/^€\s*\d/.test(r.total || '')) lines.push('*' + t.total + ':* ' + r.total.replace(/^€\s*(\d[\d.,]*)$/, '$1€') + ' (' + t.vat + ')');
   lines.push('', t.bye);
   return lines.join('\n');
 }
