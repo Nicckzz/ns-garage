@@ -1059,6 +1059,10 @@ const i18n = {
     x_l_coupon: "Cupão de desconto",
     x_p_coupon: "Tem um cupão? Escreva aqui",
     x_coupon_apply: "Aplicar",
+    x_coupon_phone: "Este cupão pertence a outro número de telemóvel.",
+    x_coupon_used: "Este cupão já foi usado.",
+    x_coupon_free: "Este código é de uma limpeza grátis: fale connosco no WhatsApp.",
+    x_coupon_net: "Não foi possível validar o cupão. Tente de novo.",
     x_coupon_ok: "Cupão aplicado no valor final ✓",
     x_coupon_bad: "Cupão inválido.",
     x_coupon_exp: "Este cupão já expirou.",
@@ -1186,6 +1190,10 @@ const i18n = {
     x_l_coupon: "Discount coupon",
     x_p_coupon: "Have a coupon? Type it here",
     x_coupon_apply: "Apply",
+    x_coupon_phone: "This coupon belongs to another mobile number.",
+    x_coupon_used: "This coupon has already been used.",
+    x_coupon_free: "This code is for a free cleaning: contact us on WhatsApp.",
+    x_coupon_net: "Could not validate the coupon. Please try again.",
     x_coupon_ok: "Coupon applied to the final price ✓",
     x_coupon_bad: "Invalid coupon.",
     x_coupon_exp: "This coupon has expired.",
@@ -1313,6 +1321,10 @@ const i18n = {
     x_l_coupon: "Cupón de descuento",
     x_p_coupon: "¿Tienes un cupón? Escríbelo aquí",
     x_coupon_apply: "Aplicar",
+    x_coupon_phone: "Este cupón pertenece a otro número de móvil.",
+    x_coupon_used: "Este cupón ya se ha usado.",
+    x_coupon_free: "Este código es de una limpieza gratis: contáctenos por WhatsApp.",
+    x_coupon_net: "No se ha podido validar el cupón. Inténtelo de nuevo.",
     x_coupon_ok: "Cupón aplicado en el precio final ✓",
     x_coupon_bad: "Cupón no válido.",
     x_coupon_exp: "Este cupón ha caducado.",
@@ -1834,7 +1846,7 @@ function renderSummary() {
 }
 
 // Aplicar cupão de desconto
-function applyCoupon() {
+async function applyCoupon() {
   const inp = document.getElementById('coupon-input'), msg = document.getElementById('coupon-msg');
   const code = (inp.value || '').trim().toUpperCase();
   msg.className = 'coupon-msg';
@@ -1844,17 +1856,27 @@ function applyCoupon() {
   }
   if (bState.coupon === code) { msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok'); return; }
   const P = window.NSPromo;
-  if (P && P.isValid(code)) {
+  const phoneEl = document.querySelector('#booking-form [name=phone]');
+  msg.textContent = '…';
+  const res = P && P.check ? await P.check(code, phoneEl ? phoneEl.value : '') : { ok: false, reason: 'bad' };
+  if (res.ok) {
     bState.coupon = code; inp.value = code;
     msg.className = 'coupon-msg ok'; msg.textContent = T('x_coupon_ok');
     renderSummary();
   } else {
     bState.coupon = '';
     msg.className = 'coupon-msg bad';
-    msg.textContent = T('x_coupon_bad');
+    msg.textContent = T({ phone: 'x_coupon_phone', used: 'x_coupon_used', free: 'x_coupon_free', net: 'x_coupon_net' }[res.reason] || 'x_coupon_bad');
     renderSummary();
   }
 }
+// Se o telemóvel mudar, volta a validar o cupão da roleta (só vale para o número que girou)
+document.addEventListener('DOMContentLoaded', () => {
+  const ph = document.querySelector('#booking-form [name=phone]');
+  if (ph) ph.addEventListener('change', () => {
+    if (bState.coupon && bState.coupon.indexOf('NATAL-') === 0) { const c = bState.coupon; bState.coupon = ''; document.getElementById('coupon-input').value = c; applyCoupon(); }
+  });
+});
 
 // FORM SUBMIT
 const SUPABASE_URL = 'https://plnakzfuakruznxumblm.supabase.co';
@@ -1866,6 +1888,19 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const btn = form.querySelector('[type=submit]');
       btn.textContent = T('x_sending'); btn.disabled = true;
+      // Cupão da roleta: confirma no servidor que pertence a este telemóvel antes de enviar
+      if (bState.coupon && bState.coupon.indexOf('NATAL-') === 0 && window.NSPromo && NSPromo.check) {
+        const chk = await NSPromo.check(bState.coupon, form.querySelector('[name=phone]').value);
+        if (!chk.ok) {
+          bState.coupon = ''; renderSummary();
+          const m = document.getElementById('coupon-msg');
+          m.className = 'coupon-msg bad';
+          m.textContent = T({ phone: 'x_coupon_phone', used: 'x_coupon_used', free: 'x_coupon_free', net: 'x_coupon_net' }[chk.reason] || 'x_coupon_bad');
+          m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          btn.textContent = T('x_send'); btn.disabled = false;
+          return;
+        }
+      }
       // Grava a marcação na agenda (Supabase) e envia também o e-mail (Formspree)
       const fd = new FormData(form);
       const row = {
@@ -1918,6 +1953,6 @@ let _sl='en'; try { _sl = localStorage.getItem('nsLang') || 'en'; } catch(e){}
 setLang(_sl);
 </script>
 
-<script src="/promo.js?v=20261218c" defer></script>
+<script src="/promo.js?v=20261218d" defer></script>
 </body>
 </html>

@@ -7,15 +7,17 @@
    As páginas de marcação usam window.NSPromo para validar cupões. */
 (function () {
   var WA = '351912881521';
+  var SB_URL = 'https://plnakzfuakruznxumblm.supabase.co';
+  var SB_KEY = 'sb_publishable_Rml0RR4dsT0XOcmKhZcTVw_ZqLazEg_';
+  function rpc(fn, args) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
   var VALID_UNTIL = '29/12';
-  var COUPONS = {
-    NS15: { pct: 15 },
-    NATAL5: { pct: 5 }, NATAL10: { pct: 10 }, NATAL15: { pct: 15 }, NATAL20: { pct: 20 },
-    NATAL25: { pct: 25 }, NATAL30: { pct: 30 }, NATAL40: { pct: 40 }, NATAL50: { pct: 50 },
-    // prémios da versão anterior (presente), continuam válidos
-    NATALPNEU: { pct: 15, gift: 'tire' }, NATALAMB: { pct: 15, gift: 'fresh' }
-  };
-  // fatias da roleta, pela ordem em que aparecem; w = probabilidade (soma 100)
+  // Único cupão público (o dos anúncios). Os códigos da roleta são únicos, ligados ao telemóvel e validados no servidor.
+  var COUPONS = { NS15: { pct: 15 } };
+  var INFO = {}; // códigos da roleta já validados (só para mostrar a % no resumo)
+  // fatias da roleta, pela ordem em que aparecem (o sorteio e as probabilidades estão no servidor: função spin_wheel)
   var SLICES = [
     { id: 'NATAL5',  pct: 5,  w: 5 },
     { id: 'FREE_DET', free: 'det', w: 20 },
@@ -29,10 +31,11 @@
     { id: 'NATAL40', pct: 40, w: 3 }
   ];
   var COLORS = ['#7c3aed', '#14141a', '#b91c1c', '#14141a', '#d97706', '#14141a', '#15803d', '#14141a', '#7c3aed', '#14141a'];
-  var KEY = 'nsWheelXmas26';
+  var KEY = 'nsWheelXmas26v2';
 
   var TXT = {
     pt: {
+      ph: 'O seu telemóvel', phLab: 'Indique o seu telemóvel para girar', privacy: 'Usamos o número só para validar o prémio e falar consigo sobre a marcação.', phErr: 'Indique um número de telemóvel válido.', again: 'Este número já girou a roleta. O seu prémio:', yourCode: 'O seu código:', only: 'Só funciona com o seu número de telemóvel.', netErr: 'Não foi possível girar agora. Tente de novo.',
       eyebrow: '🎄 ROLETA DE NATAL', title: 'Gire a roleta e ganhe o seu prémio',
       sub: 'Descontos até <b>-50%</b> ou uma <b>limpeza grátis</b>. Uma tentativa por pessoa.',
       spin: 'GIRAR', spinBtn: 'Girar a roleta', spinning: 'A girar…',
@@ -47,6 +50,7 @@
       lab: { det: 'DETALHADA\nGRÁTIS', bas: 'BÁSICA\nGRÁTIS' }
     },
     en: {
+      ph: 'Your mobile number', phLab: 'Enter your mobile number to spin', privacy: 'We only use your number to validate the prize and contact you about the booking.', phErr: 'Please enter a valid mobile number.', again: 'This number has already spun the wheel. Your prize:', yourCode: 'Your code:', only: 'It only works with your mobile number.', netErr: 'Could not spin right now. Please try again.',
       eyebrow: '🎄 CHRISTMAS WHEEL', title: 'Spin the wheel and win your prize',
       sub: 'Up to <b>50% off</b> or a <b>free cleaning</b>. One spin per person.',
       spin: 'SPIN', spinBtn: 'Spin the wheel', spinning: 'Spinning…',
@@ -61,6 +65,7 @@
       lab: { det: 'DETAILED\nFREE', bas: 'BASIC\nFREE' }
     },
     es: {
+      ph: 'Su móvil', phLab: 'Indique su móvil para girar', privacy: 'Solo usamos el número para validar el premio y hablar con usted sobre la reserva.', phErr: 'Indique un número de móvil válido.', again: 'Este número ya ha girado la ruleta. Su premio:', yourCode: 'Su código:', only: 'Solo funciona con su número de móvil.', netErr: 'No se ha podido girar ahora. Inténtelo de nuevo.',
       eyebrow: '🎄 RULETA DE NAVIDAD', title: 'Gire la ruleta y gane su premio',
       sub: 'Descuentos de hasta <b>-50%</b> o una <b>limpieza gratis</b>. Un intento por persona.',
       spin: 'GIRAR', spinBtn: 'Girar la ruleta', spinning: 'Girando…',
@@ -81,16 +86,6 @@
   function sliceById(id) { for (var i = 0; i < SLICES.length; i++) if (SLICES[i].id === id) return i; return -1; }
   function getState() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && sliceById(s.id) >= 0 ? s : null; } catch (e) { return null; } }
   function setState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  function draw() {
-    var r = Math.random() * 100, acc = 0;
-    for (var i = 0; i < SLICES.length; i++) { acc += SLICES[i].w; if (r < acc) return i; }
-    return sliceById('NATAL15');
-  }
-  function newCode(kind) {
-    var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
-    for (var i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
-    return (kind === 'det' ? 'NATAL-DET-' : 'NATAL-BAS-') + s;
-  }
   function prizeText(s) {
     var x = t(), sl = SLICES[sliceById(s.id)];
     return sl.free ? x.freeT[sl.free] : x.disc(sl.pct);
@@ -100,8 +95,19 @@
   window.NSPromo = {
     code: 'NS15', pct: 15,
     active: function () { return true; },
-    info: function (c) { return COUPONS[String(c || '').trim().toUpperCase()] || null; },
+    info: function (c) { var cd = String(c || '').trim().toUpperCase(); return COUPONS[cd] || INFO[cd] || null; },
     isValid: function (c) { return !!COUPONS[String(c || '').trim().toUpperCase()]; },
+    // valida no servidor: devolve {ok, pct} ou {ok:false, reason: bad|used|phone|free}
+    check: function (c, phone) {
+      var cd = String(c || '').trim().toUpperCase();
+      if (COUPONS[cd]) return Promise.resolve({ ok: true, pct: COUPONS[cd].pct });
+      if (cd.indexOf('NATAL-') !== 0) return Promise.resolve({ ok: false, reason: 'bad' });
+      return rpc('check_coupon', { p_code: cd, p_phone: phone || '' }).then(function (res) {
+        if (res && res.ok) INFO[cd] = { pct: res.pct };
+        return res || { ok: false, reason: 'bad' };
+      }).catch(function () { return { ok: false, reason: 'net' }; });
+    },
+    savedPhone: function () { var s = getState(); return s && s.phone ? s.phone : ''; },
     giftLabel: function (c) { var i = COUPONS[c]; return i && i.gift ? t().g[i.gift] : ''; },
     freeLabel: function () { return t().free; },
     markUsed: function () {}
@@ -123,7 +129,11 @@
     '.nsw-title{font-family:"Bebas Neue",sans-serif;font-size:2.2rem;letter-spacing:1px;line-height:1.05;margin:0 0 6px}' +
     '.nsw-sub{font-size:.95rem;color:#d4d4d8;line-height:1.55;margin:0 0 14px}' +
     '.nsw-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;background:#fff;color:#0d0d0d;font:700 .95rem "DM Sans",sans-serif;padding:12px 22px;cursor:pointer;text-decoration:none}' +
-    '.nsw-btn.wa{background:#25d366;color:#fff}' +
+    '.nsw-btn.wa{background:#25d366;color:#fff}.nsw-btn:disabled{opacity:.7;cursor:default}' +
+    '.nsw-plab{display:block;font-size:.82rem;color:#c4b5fd;font-weight:600;margin-bottom:6px}' +
+    '.nsw-row{display:flex;gap:8px;flex-wrap:wrap}.nsw-phone{flex:1;min-width:170px;background:#0d0d0f;border:1px solid rgba(168,85,247,.5);border-radius:10px;color:#fff;font:500 1rem "DM Sans",sans-serif;padding:12px 14px;outline:none}' +
+    '.nsw-phone:focus{border-color:#a855f7;box-shadow:0 0 0 3px rgba(168,85,247,.25)}' +
+    '.nsw-err{color:#f87171;font-size:.85rem;min-height:1.2em;margin-top:6px}.nsw-priv{font-size:.72rem;color:#8b8b95;margin-top:2px}' +
     '.nsw-prize{font-family:"Bebas Neue",sans-serif;font-size:2.5rem;letter-spacing:1px;line-height:1;color:#c084fc;margin:2px 0 10px}' +
     '.nsw-code{display:inline-block;font-family:"Bebas Neue",sans-serif;font-size:1.5rem;letter-spacing:3px;border:2px dashed #a855f7;border-radius:8px;padding:4px 14px 2px;margin:0 0 14px;background:rgba(124,58,237,.15)}' +
     '.nsw-conf{position:absolute;width:8px;height:12px;top:45%;left:150px;z-index:6;border-radius:2px;pointer-events:none;animation:nswConf 1.3s ease-out forwards}' +
@@ -131,7 +141,7 @@
     '.nsw-float{position:fixed;left:20px;bottom:28px;z-index:998;display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:30px;background:linear-gradient(135deg,#7c3aed,#5b21b6);' +
     'color:#fff;font:700 .88rem "DM Sans",sans-serif;text-decoration:none;box-shadow:0 6px 24px rgba(124,58,237,.5);animation:nswBob 2.4s ease-in-out infinite;max-width:calc(100% - 110px)}' +
     '@keyframes nswBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
-    '@media(max-width:640px){.nsw-card{flex-direction:column;text-align:center;padding:26px 18px;gap:18px}.nsw-wheelwrap{flex-basis:auto;width:260px;height:260px}.nsw-title{font-size:1.85rem}.nsw-prize{font-size:2.1rem}.nsw-float{left:14px;bottom:22px;font-size:.8rem;padding:11px 14px}.nsw-conf{left:50%}}';
+    '@media(max-width:640px){.nsw-row{flex-direction:column}.nsw-phone{width:100%}.nsw-card{flex-direction:column;text-align:center;padding:26px 18px;gap:18px}.nsw-wheelwrap{flex-basis:auto;width:260px;height:260px}.nsw-title{font-size:1.85rem}.nsw-prize{font-size:2.1rem}.nsw-float{left:14px;bottom:22px;font-size:.8rem;padding:11px 14px}.nsw-conf{left:50%}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ---------- desenho da roleta (SVG) ----------
@@ -169,6 +179,10 @@
     try { window.applyCoupon(); } catch (e) {}
   }
 
+  function fillPhone(phone) {
+    var f = document.querySelector('#booking-form [name=phone]');
+    if (f && !f.value) f.value = phone;
+  }
   function confetti(card) {
     var cols = ['#a855f7', '#fbbf24', '#ffffff', '#22c55e', '#ef4444', '#7c3aed'];
     for (var i = 0; i < 34; i++) {
@@ -192,7 +206,7 @@
       h += '<p class="nsw-sub">' + x.freeHow + '</p><div>' + x.code + '</div><div class="nsw-code">' + s.code + '</div><br>' +
         '<a class="nsw-btn wa" target="_blank" rel="noopener" href="https://wa.me/' + WA + '?text=' + msg + '">💬 ' + x.wa + '</a>';
     } else {
-      h += '<p class="nsw-sub">' + x.applied + '</p>' + (inBooking ? '' : '<a class="nsw-btn" href="/marcar/#roleta">' + x.book + ' →</a>');
+      h += '<div>' + x.yourCode + '</div><div class="nsw-code">' + s.code + '</div><p class="nsw-sub" style="margin-top:-6px">' + x.only + '<br>' + x.applied + '</p>' + (inBooking ? '' : '<a class="nsw-btn" href="/marcar/#roleta">' + x.book + ' →</a>');
     }
     return h;
   }
@@ -204,28 +218,48 @@
       '<button type="button" class="nsw-hub"' + (s ? ' disabled' : '') + '>' + (s ? '🎁' : x.spin) + '</button></div>' +
       '<div class="nsw-txt">' + (s ? resultHTML(s)
         : '<div class="nsw-eyebrow">' + x.eyebrow + '</div><h3 class="nsw-title">' + x.title + '</h3><p class="nsw-sub">' + x.sub + '</p>' +
-          '<button type="button" class="nsw-btn nsw-go">🎡 ' + x.spinBtn + '</button>') + '</div>';
+          '<label class="nsw-plab">' + x.phLab + '</label><div class="nsw-row"><input class="nsw-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="9XX XXX XXX" aria-label="' + x.ph + '">' +
+          '<button type="button" class="nsw-btn nsw-go">🎡 ' + x.spinBtn + '</button></div><div class="nsw-err"></div><div class="nsw-priv">' + x.privacy + '</div>') + '</div>';
     var wheel = card.querySelector('.nsw-wheel');
     if (s) { wheel.style.transition = 'none'; wheel.style.transform = 'rotate(' + angleFor(sliceById(s.id)) + 'deg)'; return; }
     var go = function () {
-      if (card.dataset.busy) return; card.dataset.busy = '1';
-      var i = draw(), sl = SLICES[i];
-      var st2 = { id: sl.id, at: Date.now() };
-      if (sl.free) st2.code = newCode(sl.free);
-      setState(st2);
-      if (typeof fbq === 'function') { try { fbq('trackCustom', 'WheelSpin', { prize: sl.id }); } catch (e) {} }
+      if (card.dataset.busy) return;
+      var inp = card.querySelector('.nsw-phone'), err = card.querySelector('.nsw-err');
+      var phone = (inp.value || '').trim(), digits = phone.replace(/\D/g, '');
+      if (digits.length < 9) { err.textContent = x.phErr; inp.focus(); return; }
+      card.dataset.busy = '1'; err.textContent = '';
       var hub = card.querySelector('.nsw-hub'), btn = card.querySelector('.nsw-go');
-      hub.disabled = true; if (btn) { btn.disabled = true; btn.textContent = x.spinning; }
-      var seg = 360 / SLICES.length, jitter = (Math.random() - 0.5) * seg * 0.6;
-      wheel.style.transform = 'rotate(' + (360 * 6 + angleFor(i, jitter)) + 'deg)';
-      setTimeout(function () {
+      hub.disabled = true; btn.disabled = true; btn.textContent = x.spinning; inp.disabled = true;
+      // começa a girar já, enquanto o servidor sorteia
+      wheel.style.transition = 'transform 30s linear'; wheel.style.transform = 'rotate(' + (360 * 12) + 'deg)';
+      rpc('spin_wheel', { p_phone: phone }).then(function (res) {
+        if (!res || res.error || !res.code) throw new Error(res && res.error || 'spin');
+        var i = sliceById(res.prize); if (i < 0) throw new Error('prize');
+        var st2 = { id: res.prize, code: res.code, phone: phone, at: Date.now() };
+        setState(st2);
+        if (!SLICES[i].free) INFO[res.code] = { pct: res.pct };
+        if (typeof fbq === 'function') { try { fbq('trackCustom', 'WheelSpin', { prize: res.prize }); } catch (e) {} }
+        var cur = new DOMMatrix(getComputedStyle(wheel).transform), now = Math.atan2(cur.b, cur.a) * 180 / Math.PI;
+        wheel.style.transition = 'none'; wheel.style.transform = 'rotate(' + now + 'deg)'; void wheel.offsetWidth;
+        var seg = 360 / SLICES.length, jitter = (Math.random() - 0.5) * seg * 0.6;
+        var target = 360 * 5 + angleFor(i, jitter); while (target <= now) target += 360;
+        wheel.style.transition = 'transform 4.8s cubic-bezier(.12,.8,.12,1)'; wheel.style.transform = 'rotate(' + target + 'deg)';
+        setTimeout(function () {
+          delete card.dataset.busy;
+          card.querySelector('.nsw-txt').innerHTML = (res.repeat ? '<div class="nsw-sub" style="margin:0 0 6px;color:#fbbf24">' + x.again + '</div>' : '') + resultHTML(st2);
+          hub.textContent = '🎁';
+          if (!res.repeat) confetti(card);
+          fillPhone(phone);
+          if (!SLICES[i].free) applyToForm(res.code);
+          updateFloat();
+        }, 5000);
+      }).catch(function (e) {
         delete card.dataset.busy;
-        card.querySelector('.nsw-txt').innerHTML = resultHTML(st2);
-        hub.textContent = '🎁';
-        confetti(card);
-        if (!sl.free) applyToForm(sl.id);
-        updateFloat();
-      }, 5000);
+        var cur = new DOMMatrix(getComputedStyle(wheel).transform);
+        wheel.style.transition = 'none'; wheel.style.transform = 'rotate(' + (Math.atan2(cur.b, cur.a) * 180 / Math.PI) + 'deg)';
+        hub.disabled = false; btn.disabled = false; btn.textContent = '🎡 ' + x.spinBtn; inp.disabled = false;
+        err.textContent = String(e && e.message) === 'phone' ? x.phErr : x.netErr;
+      });
     };
     card.querySelector('.nsw-hub').onclick = go;
     card.querySelector('.nsw-go').onclick = go;
@@ -255,7 +289,7 @@
     var card = mountCard();
     updateFloat();
     var s = getState();
-    if (s && !SLICES[sliceById(s.id)].free) setTimeout(function () { applyToForm(s.id); }, 300);
+    if (s && s.code && !SLICES[sliceById(s.id)].free) setTimeout(function () { fillPhone(s.phone || ''); applyToForm(s.code); }, 300);
     var last = lang();
     setInterval(function () {
       var l = lang(); if (l === last) return; last = l;
