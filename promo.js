@@ -45,7 +45,7 @@
       freeHow: 'Para receber o seu prémio, <b>indique um amigo ou familiar</b> que marque e faça um serviço connosco até ' + VALID_UNTIL + '. Assim que o serviço dele estiver feito, a sua limpeza grátis fica garantida.',
       code: 'O seu código:', wa: 'Indicar no WhatsApp',
       waMsg: function (prize, code) { return 'Olá NS Detailing! Ganhei "' + prize + '" na Roleta de Natal (código ' + code + '). Quero indicar: '; },
-      book: 'Marcar agora', float: 'Roleta de Natal: gire e ganhe', floatWon: 'O seu prémio:',
+      book: 'Marcar agora', hint: 'Gire a roleta de Natal e ganhe até −50% (opcional)', hintGo: 'Ver roleta ↓', float: 'Roleta de Natal: gire e ganhe', floatWon: 'O seu prémio:',
       g: { tire: 'Brilho de pneus', fresh: 'Ambientador' }, free: 'Grátis',
       lab: { det: 'DETALHADA\nGRÁTIS', bas: 'BÁSICA\nGRÁTIS' }
     },
@@ -60,7 +60,7 @@
       freeHow: 'To claim it, <b>refer a friend or family member</b> who books and completes a service with us by ' + VALID_UNTIL + '. Once their service is done, your free cleaning is guaranteed.',
       code: 'Your code:', wa: 'Refer on WhatsApp',
       waMsg: function (prize, code) { return 'Hi NS Detailing! I won "' + prize + '" on the Christmas Wheel (code ' + code + '). I want to refer: '; },
-      book: 'Book now', float: 'Christmas Wheel: spin & win', floatWon: 'Your prize:',
+      book: 'Book now', hint: 'Spin the Christmas wheel and win up to −50% (optional)', hintGo: 'See wheel ↓', float: 'Christmas Wheel: spin & win', floatWon: 'Your prize:',
       g: { tire: 'Tyre shine', fresh: 'Air freshener' }, free: 'Free',
       lab: { det: 'DETAILED\nFREE', bas: 'BASIC\nFREE' }
     },
@@ -75,7 +75,7 @@
       freeHow: 'Para recibirlo, <b>recomiende a un amigo o familiar</b> que reserve y haga un servicio con nosotros hasta el ' + VALID_UNTIL + '. En cuanto su servicio esté hecho, su limpieza gratis queda garantizada.',
       code: 'Su código:', wa: 'Recomendar por WhatsApp',
       waMsg: function (prize, code) { return '¡Hola NS Detailing! Gané "' + prize + '" en la Ruleta de Navidad (código ' + code + '). Quiero recomendar a: '; },
-      book: 'Reservar ahora', float: 'Ruleta de Navidad: gire y gane', floatWon: 'Su premio:',
+      book: 'Reservar ahora', hint: 'Gire la ruleta de Navidad y gane hasta −50% (opcional)', hintGo: 'Ver ruleta ↓', float: 'Ruleta de Navidad: gire y gane', floatWon: 'Su premio:',
       g: { tire: 'Brillo de neumáticos', fresh: 'Ambientador' }, free: 'Gratis',
       lab: { det: 'DETALLADA\nGRATIS', bas: 'BÁSICA\nGRATIS' }
     }
@@ -141,6 +141,10 @@
     '.nsw-float{position:fixed;left:20px;bottom:28px;z-index:998;display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:30px;background:linear-gradient(135deg,#7c3aed,#5b21b6);' +
     'color:#fff;font:700 .88rem "DM Sans",sans-serif;text-decoration:none;box-shadow:0 6px 24px rgba(124,58,237,.5);animation:nswBob 2.4s ease-in-out infinite;max-width:calc(100% - 110px)}' +
     '@keyframes nswBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
+    '.nsw-after{margin:36px auto 32px}' +
+    '.nsw-hint{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1100px;margin:0 auto 18px;padding:12px 18px;border-radius:12px;border:1px solid rgba(168,85,247,.4);background:rgba(124,58,237,.12);color:#e9d5ff;font-size:.92rem;text-decoration:none}' +
+    '.nsw-hint b{color:#fbbf24}.nsw-hint-go{flex-shrink:0;font-weight:600;color:#c4b5fd;white-space:nowrap}' +
+    '@media(max-width:640px){.nsw-hint{font-size:.82rem;padding:10px 14px}}' +
     '@media(max-width:640px){.nsw-row{flex-direction:column}.nsw-phone{width:100%}.nsw-card{flex-direction:column;text-align:center;padding:26px 18px;gap:18px}.nsw-wheelwrap{flex-basis:auto;width:260px;height:260px}.nsw-title{font-size:1.85rem}.nsw-prize{font-size:2.1rem}.nsw-float{left:14px;bottom:22px;font-size:.8rem;padding:11px 14px}.nsw-conf{left:50%}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -236,7 +240,7 @@
         if (!res || res.error || !res.code) throw new Error(res && res.error || 'spin');
         var i = sliceById(res.prize); if (i < 0) throw new Error('prize');
         var st2 = { id: res.prize, code: res.code, phone: phone, at: Date.now() };
-        setState(st2);
+        setState(st2); renderHint();
         if (!SLICES[i].free) INFO[res.code] = { pct: res.pct };
         if (typeof fbq === 'function') { try { fbq('trackCustom', 'WheelSpin', { prize: res.prize }); } catch (e) {} }
         var cur = new DOMMatrix(getComputedStyle(wheel).transform), now = Math.atan2(cur.b, cur.a) * 180 / Math.PI;
@@ -268,10 +272,20 @@
   function mountCard() {
     var sec = document.getElementById('booking'); if (!sec) return null;
     var anchor = sec.querySelector('.booking-container'); if (!anchor) return null;
-    var card = document.createElement('div'); card.className = 'nsw-card'; card.id = 'roleta';
-    anchor.parentNode.insertBefore(card, anchor);
+    // formulário primeiro; aviso discreto por cima; roleta por baixo do formulário
+    var hint = document.createElement('a'); hint.className = 'nsw-hint'; hint.href = '#roleta';
+    anchor.parentNode.insertBefore(hint, anchor);
+    var card = document.createElement('div'); card.className = 'nsw-card nsw-after'; card.id = 'roleta';
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    renderHint(hint);
     render(card);
     return card;
+  }
+  function renderHint(h) {
+    h = h || document.querySelector('.nsw-hint'); if (!h) return;
+    var x = t(), s = getState();
+    h.innerHTML = s ? '<span>🎁 ' + x.floatWon + ' <b>' + prizeText(s) + '</b></span><span class="nsw-hint-go">' + x.hintGo + '</span>'
+                    : '<span>🎡 ' + x.hint + '</span><span class="nsw-hint-go">' + x.hintGo + '</span>';
   }
 
   // ---------- botão flutuante ----------
@@ -294,7 +308,7 @@
     setInterval(function () {
       var l = lang(); if (l === last) return; last = l;
       if (card && !card.dataset.busy) render(card);
-      updateFloat();
+      renderHint(); updateFloat();
     }, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
