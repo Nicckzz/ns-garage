@@ -775,6 +775,8 @@ const i18n = {
     x_coupon_free: "Este código é de uma limpeza grátis: fale connosco no WhatsApp.",
     x_coupon_net: "Não foi possível validar o cupão. Tente de novo.",
     x_coupon_ok: "Cupão aplicado no valor final ✓",
+    x_coupon_only_full: "O desconto da roleta só vale na Limpeza Detalhada.",
+    x_coupon_on_full: "na Limpeza Detalhada",
     x_coupon_bad: "Cupão inválido.",
     x_coupon_exp: "Este cupão já expirou.",
     x_subtotal: "Subtotal",
@@ -906,6 +908,8 @@ const i18n = {
     x_coupon_free: "This code is for a free cleaning: contact us on WhatsApp.",
     x_coupon_net: "Could not validate the coupon. Please try again.",
     x_coupon_ok: "Coupon applied to the final price ✓",
+    x_coupon_only_full: "The wheel discount only applies to Detailed Cleaning.",
+    x_coupon_on_full: "on Detailed Cleaning",
     x_coupon_bad: "Invalid coupon.",
     x_coupon_exp: "This coupon has expired.",
     x_subtotal: "Subtotal",
@@ -1037,6 +1041,8 @@ const i18n = {
     x_coupon_free: "Este código es de una limpieza gratis: contáctenos por WhatsApp.",
     x_coupon_net: "No se ha podido validar el cupón. Inténtelo de nuevo.",
     x_coupon_ok: "Cupón aplicado en el precio final ✓",
+    x_coupon_only_full: "El descuento de la ruleta solo vale para la Limpieza Detallada.",
+    x_coupon_on_full: "en la Limpieza Detallada",
     x_coupon_bad: "Cupón no válido.",
     x_coupon_exp: "Este cupón ha caducado.",
     x_subtotal: "Subtotal",
@@ -1475,7 +1481,7 @@ function goStep(n) {
 
 function renderSummary() {
   const v = bState.vehicle;
-  let totalNum = 0;
+  let totalNum = 0, fullNum = 0;
   let serviceLines = '';
   let serviceNames = [];
 
@@ -1499,7 +1505,7 @@ function renderSummary() {
 
     // Try to add to total
     const numPrice = parseFloat((price||'').replace(/[€,]/g,''));
-    if (!isNaN(numPrice)) totalNum += numPrice;
+    if (!isNaN(numPrice)) { totalNum += numPrice; if (s.id === 'full') fullNum += numPrice; }
 
     serviceLines = `<div class="summary-row"><span class="summary-label">${s.icon} ${bsName(s.id)}${optLabel}</span><span class="summary-val" style="color:var(--purple-light)">${priceTxt(price)}</span></div>` + serviceLines;
     serviceNames.push(s.name + (s.optPrices && bState.serviceOpts[id] ? ` — ${bState.serviceOpts[id]}` : ''));
@@ -1515,18 +1521,23 @@ function renderSummary() {
   const money = n => { const x = '€' + fmtTot(n); return currentLang === 'en' ? x : x.replace('.', ','); };
   // Cupão de desconto (NS15 = -15%)
   const subNum = totalNum;
-  let discNum = 0, couponRows = '';
+  let discNum = 0, couponRows = '', wheelCoupon = false;
   if (bState.coupon) {
     const cInfo = (window.NSPromo && NSPromo.info && NSPromo.info(bState.coupon)) || { pct: 15 };
     const pct = cInfo.pct || 15;
     const giftName = cInfo.gift && NSPromo.giftLabel ? NSPromo.giftLabel(bState.coupon) : '';
     const giftRow = giftName ? `<div class="summary-row"><span class="summary-label">🎁 ${giftName}</span><span class="summary-val" style="color:#4ade80">${NSPromo.freeLabel()}</span></div>` : '';
     bState.couponPct = pct; bState.couponGift = giftName;
-    if (totalNum > 0) {
-      discNum = Math.round(totalNum * pct) / 100;
+    // descontos da roleta (NATAL-…) só valem na Limpeza Detalhada; o cupão NS15 dos anúncios vale no total
+    wheelCoupon = String(bState.coupon).toUpperCase().indexOf('NATAL-') === 0;
+    const base = wheelCoupon ? fullNum : totalNum;
+    if (wheelCoupon && base <= 0) {
+      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#f87171;font-size:0.8rem;text-align:right">${T('x_coupon_only_full')}</span></div>`;
+    } else if (totalNum > 0) {
+      discNum = Math.round(base * pct) / 100;
       totalNum = Math.round((totalNum - discNum) * 100) / 100;
       couponRows = `<div class="summary-row"><span class="summary-label">${T('x_subtotal')}</span><span class="summary-val">${money(subNum)}</span></div>
-    <div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon} (-${pct}%)</span><span class="summary-val" style="color:#4ade80">−${money(discNum)}</span></div>${giftRow}`;
+    <div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon} (-${pct}%${wheelCoupon ? ' · ' + T('x_coupon_on_full') : ''})</span><span class="summary-val" style="color:#4ade80">−${money(discNum)}</span></div>${giftRow}`;
     } else {
       couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#4ade80">-${pct}%</span></div>${giftRow}`;
     }
@@ -1550,10 +1561,13 @@ function renderSummary() {
   document.getElementById('f-date').value = bState.date;
   document.getElementById('f-time').value = bState.time;
   document.getElementById('f-price').value = totalStr;
-  document.getElementById('f-coupon').value = bState.coupon || '';
-  document.getElementById('f-subtotal').value = bState.coupon && subNum > 0 ? '€' + fmtTot(subNum) : '';
+  const couponOn = bState.coupon && !(wheelCoupon && discNum <= 0);   // código da roleta sem Limpeza Detalhada: não é enviado (não gasta o código)
+  document.getElementById('f-coupon').value = couponOn ? bState.coupon : '';
+  document.getElementById('f-subtotal').value = couponOn && subNum > 0 ? '€' + fmtTot(subNum) : '';
+  const cm = document.getElementById('coupon-msg');
+  if (cm && bState.coupon && wheelCoupon) { cm.className = 'coupon-msg ' + (discNum > 0 ? 'ok' : 'bad'); cm.textContent = discNum > 0 ? T('x_coupon_ok') : T('x_coupon_only_full'); }
   const dPct = bState.couponPct || 15;
-  document.getElementById('f-discount').value = bState.coupon ? ((subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + dPct + '%)' : '-' + dPct + '%') + (bState.couponGift ? ' + ' + bState.couponGift + ' grátis' : '')) : '';
+  document.getElementById('f-discount').value = couponOn ? ((subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + dPct + '%)' : '-' + dPct + '%') + (bState.couponGift ? ' + ' + bState.couponGift + ' grátis' : '')) : '';
 }
 
 // Aplicar cupão de desconto
