@@ -384,6 +384,7 @@ body { background: var(--bg); color: var(--white); font-family: 'DM Sans', sans-
     .cal-day:hover:not(.disabled):not(.empty) { border-color: var(--purple); color: var(--white); }
     .cal-day.selected { background: var(--purple); color: #fff; border-color: var(--purple); }
     .cal-day.disabled { color: #333; cursor: default; }
+    .cal-day.full { text-decoration: line-through; color: #5b3a3a; }
     .cal-day.empty { cursor: default; }
     .cal-day.today { color: var(--purple-light); font-weight: 700; }
 
@@ -776,6 +777,7 @@ const i18n = {
     x_coupon_net: "Não foi possível validar o cupão. Tente de novo.",
     x_coupon_ok: "Cupão aplicado no valor final ✓",
     x_coupon_only_full: "O desconto da roleta só vale na Limpeza Detalhada.",
+    x_coupon_ny_date: "Código válido só para marcações a partir de 1 de fevereiro de 2027.",
     x_coupon_on_full: "na Limpeza Detalhada",
     x_coupon_bad: "Cupão inválido.",
     x_coupon_exp: "Este cupão já expirou.",
@@ -909,6 +911,7 @@ const i18n = {
     x_coupon_net: "Could not validate the coupon. Please try again.",
     x_coupon_ok: "Coupon applied to the final price ✓",
     x_coupon_only_full: "The wheel discount only applies to Detailed Cleaning.",
+    x_coupon_ny_date: "This code is only valid for bookings from 1 February 2027.",
     x_coupon_on_full: "on Detailed Cleaning",
     x_coupon_bad: "Invalid coupon.",
     x_coupon_exp: "This coupon has expired.",
@@ -1042,6 +1045,7 @@ const i18n = {
     x_coupon_net: "No se ha podido validar el cupón. Inténtelo de nuevo.",
     x_coupon_ok: "Cupón aplicado en el precio final ✓",
     x_coupon_only_full: "El descuento de la ruleta solo vale para la Limpieza Detallada.",
+    x_coupon_ny_date: "Este código solo vale para reservas a partir del 1 de febrero de 2027.",
     x_coupon_on_full: "en la Limpieza Detallada",
     x_coupon_bad: "Cupón no válido.",
     x_coupon_exp: "Este cupón ha caducado.",
@@ -1359,6 +1363,7 @@ function updateShampooPrice() {
 }
 
 // CALENDAR
+const FULL_FROM = '2027-01-01', FULL_TO = '2027-02-01';   // janeiro de 2027: agenda cheia
 let calDate = new Date();
 calDate.setDate(1);
 
@@ -1380,16 +1385,18 @@ function renderCal() {
     const date = new Date(calDate.getFullYear(), calDate.getMonth(), d);
     const isSun = date.getDay() === 0;
     const isPast = date < tomorrow;
+    const isFull = FULL_FROM <= date.toISOString().split('T')[0] && date.toISOString().split('T')[0] < FULL_TO;   // sem vagas
     const dateStr = date.toISOString().split('T')[0];
     const isSelected = bState.date === dateStr;
     const isToday = date.toDateString() === today.toDateString();
     const cls = [
       'cal-day',
-      isPast || isSun ? 'disabled' : '',
+      isPast || isSun || isFull ? 'disabled' : '',
+      isFull ? 'full' : '',
       isSelected ? 'selected' : '',
       isToday ? 'today' : ''
     ].filter(Boolean).join(' ');
-    const click = (!isPast && !isSun) ? `onclick="selectDate('${dateStr}')"` : '';
+    const click = (!isPast && !isSun && !isFull) ? `onclick="selectDate('${dateStr}')"` : '';
     html += `<div class="${cls}" ${click}>${d}</div>`;
   }
   document.getElementById('cal-grid').innerHTML = html;
@@ -1429,6 +1436,7 @@ function slotBlocked(t, D) {
 }
 
 async function selectDate(d) {
+  if (d >= FULL_FROM && d < FULL_TO) return;
   bState.date = d; bState.time = '';
   document.getElementById('btn-next-3').disabled = true;
   renderCal();
@@ -1524,7 +1532,7 @@ function renderSummary() {
   const money = n => { const x = '€' + fmtTot(n); return currentLang === 'en' ? x : x.replace('.', ','); };
   // Cupão de desconto (NS15 = -15%)
   const subNum = totalNum;
-  let discNum = 0, couponRows = '', wheelCoupon = false;
+  let discNum = 0, couponRows = '', wheelCoupon = false, couponMsgKey = '';
   if (bState.coupon) {
     const cInfo = (window.NSPromo && NSPromo.info && NSPromo.info(bState.coupon)) || { pct: 15 };
     const pct = cInfo.pct || 15;
@@ -1534,8 +1542,11 @@ function renderSummary() {
     // descontos da roleta (NATAL-…) só valem na Limpeza Detalhada; o cupão NS15 dos anúncios vale no total
     wheelCoupon = String(bState.coupon).toUpperCase().indexOf('NATAL-') === 0;
     const base = wheelCoupon ? fullNum : totalNum;
-    if (wheelCoupon && base <= 0) {
-      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#f87171;font-size:0.8rem;text-align:right">${T('x_coupon_only_full')}</span></div>`;
+    // NEW YEAR 2027: 20% em qualquer serviço, mas só para marcações a partir de 1 de fevereiro de 2027
+    const nyBad = /^NEWYEAR2027$/.test(String(bState.coupon).toUpperCase().replace(/[^A-Z0-9]/g, '')) && !(bState.date >= '2027-02-01');
+    if ((wheelCoupon && base <= 0) || nyBad) {
+      couponMsgKey = nyBad ? 'x_coupon_ny_date' : 'x_coupon_only_full';
+      couponRows = `<div class="summary-row"><span class="summary-label">🎁 ${T('x_discount')} ${bState.coupon}</span><span class="summary-val" style="color:#f87171;font-size:0.8rem;text-align:right">${T(couponMsgKey)}</span></div>`;
     } else if (totalNum > 0) {
       discNum = Math.round(base * pct) / 100;
       totalNum = Math.round((totalNum - discNum) * 100) / 100;
@@ -1564,11 +1575,11 @@ function renderSummary() {
   document.getElementById('f-date').value = bState.date;
   document.getElementById('f-time').value = bState.time;
   document.getElementById('f-price').value = totalStr;
-  const couponOn = bState.coupon && !(wheelCoupon && discNum <= 0);   // código da roleta sem Limpeza Detalhada: não é enviado (não gasta o código)
+  const couponOn = bState.coupon && !couponMsgKey;   // código da roleta sem Limpeza Detalhada: não é enviado (não gasta o código)
   document.getElementById('f-coupon').value = couponOn ? bState.coupon : '';
   document.getElementById('f-subtotal').value = couponOn && subNum > 0 ? '€' + fmtTot(subNum) : '';
   const cm = document.getElementById('coupon-msg');
-  if (cm && bState.coupon && wheelCoupon) { cm.className = 'coupon-msg ' + (discNum > 0 ? 'ok' : 'bad'); cm.textContent = discNum > 0 ? T('x_coupon_ok') : T('x_coupon_only_full'); }
+  if (cm && bState.coupon && (wheelCoupon || couponMsgKey)) { cm.className = 'coupon-msg ' + (discNum > 0 ? 'ok' : 'bad'); cm.textContent = discNum > 0 ? T('x_coupon_ok') : T(couponMsgKey); }
   const dPct = bState.couponPct || 15;
   document.getElementById('f-discount').value = couponOn ? ((subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + dPct + '%)' : '-' + dPct + '%') + (bState.couponGift ? ' + ' + bState.couponGift + ' grátis' : '')) : '';
 }
@@ -1576,7 +1587,8 @@ function renderSummary() {
 // Aplicar cupão de desconto
 async function applyCoupon() {
   const inp = document.getElementById('coupon-input'), msg = document.getElementById('coupon-msg');
-  const code = (inp.value || '').trim().toUpperCase();
+  let code = (inp.value || '').trim().toUpperCase();
+  if (code.replace(/[^A-Z0-9]/g, '') === 'NEWYEAR2027') code = 'NEWYEAR2027';
   msg.className = 'coupon-msg';
   if (!code) {
     if (bState.coupon) { bState.coupon = ''; msg.textContent = T('x_coupon_off'); renderSummary(); } else msg.textContent = '';
@@ -1682,7 +1694,7 @@ try { const q = new URLSearchParams(location.search).get('lang'); if (q && ['pt'
 setLang(_sl);
 </script>
 
-<script src="/promo.js?v=20261218e" defer></script>
+<script src="/promo.js?v=20261225a" defer></script>
 <script src="/booking-ui.js?v=20261218" defer></script>
 </body>
 </html>
