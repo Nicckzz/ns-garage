@@ -4,11 +4,11 @@
      a partir de fevereiro, o código NEW YEAR 2027 dá 20% em qualquer serviço.
    - window.NSPromo é usado pelo formulário de marcação para validar cupões. */
 (function () {
-  var COUPONS = { NS15: { pct: 15 }, NEWYEAR2027: { pct: 20 } };
+  var COUPONS = { NEWYEAR2027: { pct: 20 } };
   function norm(c) { var u = String(c || '').trim().toUpperCase(); var n = u.replace(/[^A-Z0-9]/g, ''); return n === 'NEWYEAR2027' ? n : u; }
 
   window.NSPromo = {
-    code: 'NS15', pct: 15,
+    code: 'NEWYEAR2027', pct: 20,
     active: function () { return true; },
     info: function (c) { return COUPONS[norm(c)] || null; },
     isValid: function (c) { return !!COUPONS[norm(c)]; },

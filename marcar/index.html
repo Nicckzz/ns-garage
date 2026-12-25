@@ -632,7 +632,7 @@ src="https://www.facebook.com/tr?id=3658266037665310&ev=PageView&noscript=1"
             <div class="bfield">
               <label data-i18n="x_l_coupon">Cupão de desconto</label>
               <div class="coupon-row">
-                <input type="text" id="coupon-input" autocomplete="off" autocapitalize="characters" placeholder="NS15" data-i18n-ph="x_p_coupon" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+                <input type="text" id="coupon-input" autocomplete="off" autocapitalize="characters" placeholder="NEW YEAR 2027" data-i18n-ph="x_p_coupon" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
                 <button type="button" class="coupon-btn" onclick="applyCoupon()" data-i18n="x_coupon_apply">Aplicar</button>
               </div>
               <div class="coupon-msg" id="coupon-msg"></div>
@@ -1530,12 +1530,12 @@ function renderSummary() {
 
   const fmtTot = n => Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
   const money = n => { const x = '€' + fmtTot(n); return currentLang === 'en' ? x : x.replace('.', ','); };
-  // Cupão de desconto (NS15 = -15%)
+  // Cupão de desconto (NEW YEAR 2027 = -20%)
   const subNum = totalNum;
   let discNum = 0, couponRows = '', wheelCoupon = false, couponMsgKey = '';
   if (bState.coupon) {
-    const cInfo = (window.NSPromo && NSPromo.info && NSPromo.info(bState.coupon)) || { pct: 15 };
-    const pct = cInfo.pct || 15;
+    const cInfo = (window.NSPromo && NSPromo.info && NSPromo.info(bState.coupon)) || { pct: 20 };
+    const pct = cInfo.pct || 20;
     const giftName = cInfo.gift && NSPromo.giftLabel ? NSPromo.giftLabel(bState.coupon) : '';
     const giftRow = giftName ? `<div class="summary-row"><span class="summary-label">🎁 ${giftName}</span><span class="summary-val" style="color:#4ade80">${NSPromo.freeLabel()}</span></div>` : '';
     bState.couponPct = pct; bState.couponGift = giftName;
@@ -1580,7 +1580,7 @@ function renderSummary() {
   document.getElementById('f-subtotal').value = couponOn && subNum > 0 ? '€' + fmtTot(subNum) : '';
   const cm = document.getElementById('coupon-msg');
   if (cm && bState.coupon && (wheelCoupon || couponMsgKey)) { cm.className = 'coupon-msg ' + (discNum > 0 ? 'ok' : 'bad'); cm.textContent = discNum > 0 ? T('x_coupon_ok') : T(couponMsgKey); }
-  const dPct = bState.couponPct || 15;
+  const dPct = bState.couponPct || 20;
   document.getElementById('f-discount').value = couponOn ? ((subNum > 0 ? '-€' + fmtTot(discNum) + ' (-' + dPct + '%)' : '-' + dPct + '%') + (bState.couponGift ? ' + ' + bState.couponGift + ' grátis' : '')) : '';
 }
 
@@ -1694,7 +1694,7 @@ try { const q = new URLSearchParams(location.search).get('lang'); if (q && ['pt'
 setLang(_sl);
 </script>
 
-<script src="/promo.js?v=20261225a" defer></script>
+<script src="/promo.js?v=20261225b" defer></script>
 <script src="/booking-ui.js?v=20261218" defer></script>
 </body>
 </html>
